@@ -5,7 +5,7 @@
 ARG RUST_IMAGE=rust:1.99-bookworm
 ARG GO_IMAGE=golang:1.27-bookworm
 ARG NODE_IMAGE=node:24.22.2-bookworm-slim@sha256:01d566e8d94d8c619591d78652babfccd3c6992a3dffa9ed5ab39e11cf6c70e9
-ARG UV_IMAGE=ghcr.io/astral-sh/uv:0.12.10
+ARG UV_IMAGE=ghcr.io/astral-sh/uv:0.13.10@sha256:a3ea1357342c1a4bf9a0c53a3deb1b55379aefa037338d8113d5771efa01774f
 
 # ── Our Rust binaries ────────────────────────────────────────────────────────
 FROM ${RUST_IMAGE} AS rust-build
@@ -47,7 +47,7 @@ RUN --mount=type=cache,target=/root/.npm npm ci --omit=dev --no-audit --no-fund
 # ── Python servers: one venv per server from its compiled lockfile ──────────
 # Depends only on the catalog and lockfiles, so Rust changes don't reinstall Python.
 FROM ${NODE_IMAGE} AS py-build
-COPY --from=ghcr.io/astral-sh/uv:0.12.10 /uv /uvx /usr/local/bin/
+COPY --from=ghcr.io/astral-sh/uv:0.13.10@sha256:a3ea1357342c1a4bf9a0c53a3deb1b55379aefa037338d8113d5771efa01774f /uv /uvx /usr/local/bin/
 ENV UV_PYTHON_INSTALL_DIR=/opt/python UV_NO_CACHE=1 UV_LINK_MODE=copy UV_COMPILE_BYTECODE=1
 RUN uv python install 3.13
 COPY catalog/services.toml /tmp/services.toml
@@ -65,7 +65,7 @@ FROM ${NODE_IMAGE} AS runtime
 RUN apt-get update && apt-get install -y --no-install-recommends ca-certificates curl git \
  && rm -rf /var/lib/apt/lists/*
 COPY LICENSE THIRD_PARTY_NOTICES.md /usr/share/doc/tool-bench/
-COPY --from=ghcr.io/astral-sh/uv:0.12.10 /uv /uvx /usr/local/bin/
+COPY --from=ghcr.io/astral-sh/uv:0.13.10@sha256:a3ea1357342c1a4bf9a0c53a3deb1b55379aefa037338d8113d5771efa01774f /uv /uvx /usr/local/bin/
 ENV UV_PYTHON_INSTALL_DIR=/opt/python
 COPY --from=py-build /opt/python /opt/python
 COPY --from=py-build /opt/py /opt/py

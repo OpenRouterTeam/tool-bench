@@ -45,7 +45,7 @@ services:
       timeout: 3s
       retries: 60
   tools:
-    image: us-docker.pkg.dev/openrouter-ci/harbor/tool-bench-tools:cf9a49fa51dbc382
+    image: us-docker.pkg.dev/openrouter-ci/harbor/tool-bench-tools:720d637c2ced2c11
     stop_signal: SIGKILL
     networks:
       default: {}
