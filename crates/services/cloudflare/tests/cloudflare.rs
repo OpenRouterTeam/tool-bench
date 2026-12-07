@@ -991,6 +991,44 @@ async fn d1_runs_sqlite_and_persists_writes() {
 }
 
 #[tokio::test]
+async fn d1_refuses_statements_that_reach_outside_the_database() {
+    let (_w, app) = setup();
+    let q = format!("/client/v4/accounts/{ACCOUNT}/d1/database/{DB}/query");
+    let dir = std::env::temp_dir().join(format!("d1-authorizer-{}", std::process::id()));
+    std::fs::create_dir_all(&dir).unwrap();
+    let attached = dir.join("attached.db");
+    let vacuumed = dir.join("vacuumed.db");
+    for sql in [
+        format!(
+            "ATTACH DATABASE '{}' AS x; CREATE TABLE x.t (a)",
+            attached.display()
+        ),
+        format!("VACUUM INTO '{}'", vacuumed.display()),
+        "DETACH DATABASE main".to_owned(),
+        "SELECT load_extension('/nonexistent.so')".to_owned(),
+        format!("PRAGMA temp_store_directory = '{}'", dir.display()),
+    ] {
+        let body = json!({ "sql": sql }).to_string();
+        let (s, err) = rest_json(&app, "POST", &q, &body).await;
+        assert_eq!(s, StatusCode::BAD_REQUEST, "{sql}");
+        assert_eq!(err["errors"][0]["code"], 7500, "{sql}");
+        let message = err["errors"][0]["message"].as_str().unwrap();
+        assert!(
+            message.ends_with("SQLITE_AUTH") || message.contains("not authorized"),
+            "{sql}: {message}"
+        );
+    }
+    assert!(!attached.exists());
+    assert!(!vacuumed.exists());
+    std::fs::remove_dir_all(&dir).unwrap();
+
+    // Ordinary statements, schema changes and introspection still run.
+    let (s, ok) = rest_json(&app, "POST", &q, r#"{"sql":"PRAGMA table_info(orders); CREATE TEMP TABLE scratch (a); ALTER TABLE orders ADD COLUMN note TEXT; SELECT COUNT(*) AS n FROM orders"}"#).await;
+    assert_eq!(s, StatusCode::OK, "{ok}");
+    assert_eq!(ok["result"][3]["results"], json!([{ "n": 3 }]));
+}
+
+#[tokio::test]
 async fn account_members_and_identity() {
     let (w, app) = setup();
     let base = format!("/client/v4/accounts/{ACCOUNT}/members");

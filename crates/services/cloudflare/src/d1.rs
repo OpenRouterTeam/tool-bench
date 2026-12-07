@@ -7,6 +7,7 @@ use mock_core::world::WorldState;
 use rusqlite::{
     Connection,
     fallible_iterator::FallibleIterator,
+    hooks::{AuthAction, AuthContext, Authorization},
     types::{Value as Sql, ValueRef},
 };
 use serde_json::{Map, Value, json};
@@ -179,6 +180,7 @@ fn sql_error(e: &rusqlite::Error) -> ApiResponse {
                 rusqlite::ErrorCode::ConstraintViolation => "SQLITE_CONSTRAINT",
                 rusqlite::ErrorCode::TooBig => "SQLITE_TOOBIG",
                 rusqlite::ErrorCode::ReadOnly => "SQLITE_READONLY",
+                rusqlite::ErrorCode::AuthorizationForStatementDenied => "SQLITE_AUTH",
                 _ => "SQLITE_ERROR",
             };
             format!("{}: {code}", msg.clone().unwrap_or_else(|| f.to_string()))
@@ -264,6 +266,27 @@ fn freeze_clock(sql: &str, now: &str) -> String {
         }
     }
     out
+}
+
+/// Keeps caller SQL inside the in-memory database, as D1 does: no other database file
+/// can be attached (which also stops `VACUUM INTO`), no extension loaded and no
+/// directory setting changed.
+fn confine(conn: &mut Connection) -> Result<(), rusqlite::Error> {
+    conn.authorizer(Some(|ctx: AuthContext<'_>| match ctx.action {
+        AuthAction::Attach { .. } | AuthAction::Detach { .. } => Authorization::Deny,
+        AuthAction::Function { function_name }
+            if function_name.eq_ignore_ascii_case("load_extension") =>
+        {
+            Authorization::Deny
+        }
+        AuthAction::Pragma { pragma_name, .. }
+            if pragma_name.eq_ignore_ascii_case("temp_store_directory")
+                || pragma_name.eq_ignore_ascii_case("data_store_directory") =>
+        {
+            Authorization::Deny
+        }
+        _ => Authorization::Allow,
+    }))
 }
 
 /// Loads a database's tables into a fresh in-memory SQLite.
@@ -386,7 +409,8 @@ fn statements(req: &ApiRequest) -> Result<Vec<(String, Vec<Value>)>, ApiResponse
 fn query(w: &mut WorldState, req: &ApiRequest, db_id: &str, raw: bool) -> ApiResult {
     let db = get(w, "d1_databases", db_id).unwrap_or(Value::Null);
     let stmts = statements(req)?;
-    let conn = load(w, &db).map_err(|e| sql_error(&e))?;
+    let mut conn = load(w, &db).map_err(|e| sql_error(&e))?;
+    confine(&mut conn).map_err(|e| sql_error(&e))?;
     let mut results = Vec::new();
     let mut wrote = false;
     let sql_now = w
