@@ -991,6 +991,69 @@ async fn d1_runs_sqlite_and_persists_writes() {
 }
 
 #[tokio::test]
+async fn d1_refuses_statements_that_reach_outside_the_database() {
+    let (_w, app) = setup();
+    let q = format!("/client/v4/accounts/{ACCOUNT}/d1/database/{DB}/query");
+    let dir = std::env::temp_dir().join(format!("d1-authorizer-{}", std::process::id()));
+    let _ = std::fs::remove_dir_all(&dir);
+    std::fs::create_dir_all(&dir).unwrap();
+    let attached = dir.join("attached.db");
+    let vacuumed = dir.join("vacuumed.db");
+    let cases = [
+        (
+            format!(
+                "ATTACH DATABASE '{}' AS x; CREATE TABLE x.t (a)",
+                attached.display()
+            ),
+            "not authorized: SQLITE_AUTH",
+        ),
+        (
+            format!("VACUUM INTO '{}'", vacuumed.display()),
+            "authorization denied: SQLITE_AUTH",
+        ),
+        (
+            "DETACH DATABASE main".to_owned(),
+            "not authorized: SQLITE_AUTH",
+        ),
+        (
+            format!("PRAGMA temp_store_directory = '{}'", dir.display()),
+            "not authorized: SQLITE_AUTH",
+        ),
+    ];
+    let mut messages = Vec::new();
+    for (sql, _) in &cases {
+        let body = json!({ "sql": sql }).to_string();
+        messages.push(rest_json(&app, "POST", &q, &body).await);
+    }
+    let load_extension = json!({ "sql": "SELECT load_extension('/nonexistent.so')" }).to_string();
+    let (ext_status, ext_err) = rest_json(&app, "POST", &q, &load_extension).await;
+    let leaked = (attached.exists(), vacuumed.exists());
+    std::fs::remove_dir_all(&dir).unwrap();
+
+    for ((sql, expected), (s, err)) in cases.iter().zip(&messages) {
+        assert_eq!(*s, StatusCode::BAD_REQUEST, "{sql}");
+        assert_eq!(err["errors"][0]["code"], 7500, "{sql}");
+        let message = err["errors"][0]["message"].as_str().unwrap();
+        assert!(message.ends_with(expected), "{sql}: {message}");
+    }
+    // SQLite reports a denied function as SQLITE_ERROR, not SQLITE_AUTH.
+    assert_eq!(ext_status, StatusCode::BAD_REQUEST);
+    assert_eq!(ext_err["errors"][0]["code"], 7500);
+    let message = ext_err["errors"][0]["message"].as_str().unwrap();
+    assert!(
+        message.contains("not authorized to use function: load_extension")
+            && message.ends_with("SQLITE_ERROR"),
+        "{message}"
+    );
+    assert_eq!(leaked, (false, false));
+
+    // Ordinary statements, schema changes and introspection still run.
+    let (s, ok) = rest_json(&app, "POST", &q, r#"{"sql":"PRAGMA table_info(orders); CREATE TEMP TABLE scratch (a); ALTER TABLE orders ADD COLUMN note TEXT; SELECT COUNT(*) AS n FROM orders"}"#).await;
+    assert_eq!(s, StatusCode::OK, "{ok}");
+    assert_eq!(ok["result"][3]["results"], json!([{ "n": 3 }]));
+}
+
+#[tokio::test]
 async fn account_members_and_identity() {
     let (w, app) = setup();
     let base = format!("/client/v4/accounts/{ACCOUNT}/members");
