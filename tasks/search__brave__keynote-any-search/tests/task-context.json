@@ -6,10 +6,10 @@
   "framing_sha256": "sha256:343390cb34d9fe2368ebd931abc1bdac54130a1050efa9766060cea0ec7b1018",
   "environment_files": {
     "Dockerfile": "sha256:502b8df66c8504b45847e79749598b13bb8104cafc0bc3435d45775f460d31b7",
-    "docker-compose.yaml": "sha256:36f30e8bc1dd60cf370f322be5233b77d4f3a45523c99598efe843123909a5c1"
+    "docker-compose.yaml": "sha256:c813fafe48f3bbb69e7d6a5c133aeb8d2532f9f9da51123a0d09f21f878b8b1b"
   },
-  "world_reference": "us-docker.pkg.dev/openrouter-ci/harbor/tool-bench-world:220172b7bf6d6731",
-  "tools_reference": "us-docker.pkg.dev/openrouter-ci/harbor/tool-bench-tools:6bbcb7a9b105cb64",
+  "world_reference": "us-docker.pkg.dev/openrouter-ci/harbor/tool-bench-world:56f96cfc27b8cb4b",
+  "tools_reference": "us-docker.pkg.dev/openrouter-ci/harbor/tool-bench-tools:768cc3808227719b",
   "connector_env_sha256": {
     "ARGOCD_BASE_URL": "sha256:c65ddbc3af6d9f2550c14fec7c80d8a35ccf1d75c24db16b67a06766757faf3d",
     "GITLAB_API_URL": "sha256:7ceafc4a915d677392de002e4277fe20b45ae1f4e8a308ace2945947bbb8fe1d",

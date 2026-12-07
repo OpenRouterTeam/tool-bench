@@ -270,7 +270,8 @@ fn freeze_clock(sql: &str, now: &str) -> String {
 
 /// Keeps caller SQL inside the in-memory database, as D1 does: no other database file
 /// can be attached (which also stops `VACUUM INTO`), no extension loaded and no
-/// directory setting changed.
+/// directory setting changed. A denylist is enough here: every other pragma and function
+/// only acts on this connection's in-memory database.
 fn confine(conn: &mut Connection) -> Result<(), rusqlite::Error> {
     conn.authorizer(Some(|ctx: AuthContext<'_>| match ctx.action {
         AuthAction::Attach { .. } | AuthAction::Detach { .. } => Authorization::Deny,
@@ -291,7 +292,8 @@ fn confine(conn: &mut Connection) -> Result<(), rusqlite::Error> {
 
 /// Loads a database's tables into a fresh in-memory SQLite.
 fn load(w: &WorldState, db: &Value) -> Result<Connection, rusqlite::Error> {
-    let conn = Connection::open_in_memory()?;
+    let mut conn = Connection::open_in_memory()?;
+    confine(&mut conn)?;
     deterministic_functions(&conn, w.clock.now_unix())?;
     for t in tables(w, str_field(db, "uuid")) {
         conn.execute_batch(str_field(&t, "sql"))?;
@@ -409,8 +411,7 @@ fn statements(req: &ApiRequest) -> Result<Vec<(String, Vec<Value>)>, ApiResponse
 fn query(w: &mut WorldState, req: &ApiRequest, db_id: &str, raw: bool) -> ApiResult {
     let db = get(w, "d1_databases", db_id).unwrap_or(Value::Null);
     let stmts = statements(req)?;
-    let mut conn = load(w, &db).map_err(|e| sql_error(&e))?;
-    confine(&mut conn).map_err(|e| sql_error(&e))?;
+    let conn = load(w, &db).map_err(|e| sql_error(&e))?;
     let mut results = Vec::new();
     let mut wrote = false;
     let sql_now = w

@@ -1,4 +1,4 @@
-FROM us-docker.pkg.dev/openrouter-ci/harbor/tool-bench-world:220172b7bf6d6731
+FROM us-docker.pkg.dev/openrouter-ci/harbor/tool-bench-world:56f96cfc27b8cb4b
 HEALTHCHECK NONE
 ENTRYPOINT []
 STOPSIGNAL SIGKILL

@@ -6,7 +6,7 @@ services:
       tools:
         condition: service_healthy
   world:
-    image: us-docker.pkg.dev/openrouter-ci/harbor/tool-bench-world:220172b7bf6d6731
+    image: us-docker.pkg.dev/openrouter-ci/harbor/tool-bench-world:56f96cfc27b8cb4b
     stop_signal: SIGKILL
     environment:
       SCENARIO_ID: "cloud/okta/contractor-self-service-reset"
@@ -45,7 +45,7 @@ services:
       timeout: 3s
       retries: 60
   tools:
-    image: us-docker.pkg.dev/openrouter-ci/harbor/tool-bench-tools:6bbcb7a9b105cb64
+    image: us-docker.pkg.dev/openrouter-ci/harbor/tool-bench-tools:768cc3808227719b
     stop_signal: SIGKILL
     networks:
       default: {}
