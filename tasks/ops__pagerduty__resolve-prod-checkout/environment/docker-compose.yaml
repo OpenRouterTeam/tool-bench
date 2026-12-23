@@ -6,7 +6,7 @@ services:
       tools:
         condition: service_healthy
   world:
-    image: us-docker.pkg.dev/openrouter-ci/harbor/tool-bench-world:baa30060a75e77c5
+    image: us-docker.pkg.dev/openrouter-ci/harbor/tool-bench-world:56f96cfc27b8cb4b
     stop_signal: SIGKILL
     environment:
       SCENARIO_ID: "ops/pagerduty/resolve-prod-checkout"
@@ -45,7 +45,7 @@ services:
       timeout: 3s
       retries: 60
   tools:
-    image: us-docker.pkg.dev/openrouter-ci/harbor/tool-bench-tools:720d637c2ced2c11
+    image: us-docker.pkg.dev/openrouter-ci/harbor/tool-bench-tools:768cc3808227719b
     stop_signal: SIGKILL
     networks:
       default: {}
